@@ -1,0 +1,24 @@
+{
+  "orgUrl": "https://integrator-1234567.okta.com",
+  "prefix": "Kiro-EMA",
+  "testUser": {
+    "login": "ema-tester@example.com",
+    "firstName": "EMA",
+    "lastName": "Tester"
+  },
+  "servers": {
+    "atlassian": {
+      "cloudId": "<cloudId from https://<site>.atlassian.net/_edge/tenant_info>"
+    },
+    "awsSignIn": {
+      "resourceUrl": "https://aws-mcp.<aws-region>.api.aws/mcp",
+      "issuer": "https://<aws-region>.oauth.signin.aws",
+      "roleArn": "arn:aws:iam::123456789012:role/KiroEmaTest",
+      "clientId": "kiro-ema-test",
+      "aws": {
+        "profile": "<profile>",
+        "region": "<stack-region>"
+      }
+    }
+  }
+}

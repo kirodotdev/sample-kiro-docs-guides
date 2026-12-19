@@ -1,0 +1,102 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  The AWS side of the end-to-end test of MCP Enterprise-Managed Authorization with AWS Sign-In:
+  an IAM OIDC provider that trusts the Okta test org, and the role that Okta names in each
+  ID-JAG's aud_tenant claim. Deploy it in a sandbox account; see the Kiro guide "Set up
+  organization sign-in for MCP servers with Okta".
+
+Parameters:
+  OktaOrgUrl:
+    Type: String
+    Description: The Okta org's issuer, with no trailing slash, for example https://integrator-1234567.okta.com
+    AllowedPattern: '^https://[^/]+$'
+  OktaUserId:
+    Type: String
+    Description: >-
+      The Okta ID (00u...) of the test user, which is the ID-JAG's sub claim. Only this user can
+      assume the role.
+    AllowedPattern: '^00u[A-Za-z0-9]+$'
+  SignInIssuer:
+    Type: String
+    Description: >-
+      The AWS Sign-In issuer for the AWS Region of the AWS MCP Server you connect to, which is the
+      ID-JAG's aud claim, in the form https://REGION.oauth.signin.aws
+    AllowedPattern: '^https://[^/]+$'
+  SignInClientId:
+    Type: String
+    Description: >-
+      The agent client ID that Okta's resource connection names for AWS Sign-In, which is
+      servers.awsSignIn.clientId in the configuration. Only this client can get access tokens
+      with the role.
+    MinLength: 1
+  RoleName:
+    Type: String
+    Default: KiroEmaTest
+  PermissionsPolicyArn:
+    Type: String
+    Default: arn:aws:iam::aws:policy/job-function/ViewOnlyAccess
+    Description: >-
+      What the test user can do through the AWS MCP server. ViewOnlyAccess lists resources and
+      metadata but cannot read S3 objects, DynamoDB items or SSM parameter values.
+      ReadOnlyAccess can also read that data, so use it only where users need that access.
+
+Resources:
+  OktaOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: !Ref OktaOrgUrl
+      # Sign-In checks an ID-JAG's aud against this list, and an ID-JAG for Sign-In is addressed
+      # to the Sign-In issuer.
+      ClientIdList:
+        - !Ref SignInIssuer
+
+  EmaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Ref RoleName
+      Description: Assumed by AWS Sign-In for the Okta test user's ID-JAGs, for the Kiro EMA end-to-end test
+      MaxSessionDuration: 3600
+      # A JSON string, because the condition keys are named after the provider's host.
+      AssumeRolePolicyDocument: !Sub
+        - |
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Principal": { "Federated": "${OktaOidcProvider}" },
+                "Action": "sts:AssumeRoleWithWebIdentity",
+                "Condition": {
+                  "StringEquals": {
+                    "${OktaHost}:aud": "${SignInIssuer}",
+                    "${OktaHost}:sub": "${OktaUserId}"
+                  }
+                }
+              }
+            ]
+          }
+        - OktaHost: !Select [1, !Split ['//', !Ref OktaOrgUrl]]
+      ManagedPolicyArns:
+        - !Ref PermissionsPolicyArn
+      # The trust policy cannot name the client, so the Sign-In permission does: the actions and
+      # resource of AWSMCPSignInOAuthAccessPolicy, allowed only for the configured agent client ID.
+      Policies:
+        - PolicyName: AwsMcpSignInForConfiguredClient
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - signin:AuthorizeOAuth2Access
+                  - signin:CreateOAuth2Token
+                Resource: arn:aws:signin:*:*:service-principal/aws-mcp.amazonaws.com
+                Condition:
+                  StringEquals:
+                    signin:OAuthClientId: !Sub arn:aws:signin:::external-client/jwt-bearer/${SignInClientId}
+
+Outputs:
+  RoleArn:
+    Description: The Audience/tenant ID for the Okta resource app "Kiro-EMA AWS Sign-In MCP"
+    Value: !GetAtt EmaRole.Arn
+  OidcProviderArn:
+    Value: !Ref OktaOidcProvider

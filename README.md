@@ -1,11 +1,10 @@
-## My Project
+# Kiro docs guides: sample code
 
-TODO: Fill this README out!
+Sample code and configuration that go with the guides in the [Kiro documentation](https://kiro.dev/docs/). Each folder is self-contained and has its own README.
 
-Be sure to:
-
-* Change the title in this README
-* Edit your repository description on GitHub
+| Folder | Guide |
+| --- | --- |
+| [`mcp-organization-sign-in`](mcp-organization-sign-in) | [Set up organization sign-in for MCP servers with Okta](https://kiro.dev/docs/guides/organization-sign-in-okta/) |
 
 ## Security
 
@@ -13,5 +12,4 @@ See [CONTRIBUTING](CONTRIBUTING.md#security-issue-notifications) for more inform
 
 ## License
 
-This project is licensed under the Apache-2.0 License.
-
+This repository is licensed under the Apache-2.0 License. See [LICENSE](LICENSE).
